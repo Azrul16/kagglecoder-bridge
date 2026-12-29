@@ -45,68 +45,53 @@ VS Code / GitHub Copilot Chat
 
 When the notebook session stops, the model and endpoint go offline. The domain remains associated with your ngrok account, but reaches the model only while the server is running.
 
-## 1. Prepare the runtime
+## 1. Set up the Kaggle notebook
 
-- Use Linux x86-64 with Python 3.12 or newer, internet access, and a GPU with drivers available to Ollama. Windows users need a suitable Linux runtime (for example, WSL2 with GPU support) or a remote Linux GPU machine; the code cell does not run directly in Windows Python.
-- Allow roughly 9 GB for the initial model download plus room for binaries and caches. GPU memory requirements depend on context size and offloading; 16 GB or more is a useful starting point, not a guarantee for the configured 32K context.
-- Choose a host whose terms permit public model endpoints. Confirm the host permits downloads and outbound ngrok connections.
-- Obtain an [ngrok account](https://dashboard.ngrok.com/signup). For VS Code, install VS Code and enable GitHub Copilot Chat with an account that can use it.
+1. Download `Qwen-Fixed-Endpoint.ipynb` from this repository.
+2. Sign in to [Kaggle](https://www.kaggle.com/code) and create a notebook. Use the editor's import/upload notebook option to upload the `.ipynb` file.
+3. In notebook settings, select an available **GPU** accelerator and enable **Internet**. Complete account verification if Kaggle requires it for these options.
+4. Keep the notebook private while setting it up. Confirm the runtime has Python 3.12 or newer, as required by the code cell.
+5. Allow roughly 9 GB for model weights plus room for binaries and caches. GPU memory requirements depend on context length and offloading; multiple GPUs can help distribute the model.
 
-On your Linux runtime, open a terminal in the directory containing the notebook:
+Kaggle provides the notebook runtime. Setup is performed in the browser; the code cell installs required components, starts Ollama and ngrok, and downloads the model. See [Kaggle's notebook documentation](https://www.kaggle.com/docs/notebooks) for runtime settings.
 
-```bash
-python3 --version
-nvidia-smi  # For NVIDIA GPUs: verify that the driver sees the GPU.
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install jupyterlab ipykernel
-```
+Use this workflow only where hosting is permitted. Kaggle's compute policies and session limits still apply; this project does not grant permission to run a public model service.
 
-On a managed notebook service with a suitable Python kernel, use its existing notebook environment instead. There is no `main.py` or `requirements.txt` in this project. The code cell uses the Python standard library and installs `zstandard` automatically if needed. It also downloads the official Linux ngrok and Ollama binaries if they are not already on PATH, starts the services, and pulls the model automatically. No separate Ollama account, Hugging Face token, OpenAI key, or ngrok API key is required.
+On your computer, you need VS Code with GitHub Copilot Chat available and an ngrok account. The model runs in the notebook session.
 
 ## 2. Get your ngrok credentials and domain
 
 1. Sign in to the [ngrok dashboard](https://dashboard.ngrok.com/).
 2. Open [Your Authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) and copy the **agent authtoken**. This is `NGROK_AUTHTOKEN`. Keep it private. An ngrok API key or a domain ID beginning with `rd_` is not a substitute.
-3. Open [Domains](https://dashboard.ngrok.com/domains). Copy your account's assigned development domain, or a domain available under your plan. Use the exact hostname shown there, shown in your dashboard; do not invent a hostname or copy someone else's.
+3. Open [Domains](https://dashboard.ngrok.com/domains). Copy your account's assigned development domain, or a domain available under your plan. Use the exact hostname shown in your dashboard; do not invent a hostname or copy someone else's.
 4. Set `NGROK_DOMAIN` to that hostname only, with no `https://`, port, slash, or `/v1` suffix.
 
 The [ngrok free plan](https://ngrok.com/docs/pricing-limits/free-plan-limits) includes an assigned development domain that persists across agent restarts. Domain suffixes and plan limits can vary; use the dashboard value. The token and domain must belong to the same account. This notebook supplies the token to the agent directly, so you do not need to run `ngrok config add-authtoken` or start a separate tunnel. See the [official ngrok setup guide](https://ngrok.com/docs/start).
 
-## 3. Supply secrets without editing the notebook
+## 3. Add credentials using Kaggle Secrets
 
-For a local or remote Linux Jupyter setup, run the following in the same terminal where you will launch Jupyter. These prompts avoid putting token values in shell history:
+1. Open **Add-ons > Secrets**, or the **Secrets** section in the editor's add-ons panel.
+2. Add the following entries with these exact labels:
 
-```bash
-read -r -s -p 'ngrok agent authtoken: ' NGROK_AUTHTOKEN
-printf '\n'
-export NGROK_AUTHTOKEN
-read -r -p 'ngrok domain (hostname only): ' NGROK_DOMAIN
-export NGROK_DOMAIN
-jupyter lab Qwen-Fixed-Endpoint.ipynb
-```
+   | Secret label | Value |
+   | --- | --- |
+   | `NGROK_AUTHTOKEN` | Your ngrok agent authtoken from the dashboard |
+   | `NGROK_DOMAIN` | Your assigned domain hostname, without a scheme or path |
 
-Select the Python kernel from the environment you prepared. Jupyter must start after the variables are exported so its kernel inherits them. If Jupyter was already running, stop and restart it from this terminal.
+3. Enable/attach both secrets to this notebook. Saving a secret without granting the notebook access is insufficient.
+4. Leave `USE_SAVED_KEY = False` for the default setup. Run the main cell after attaching the secrets.
 
-The notebook also supports Kaggle's secret API: create secrets named `NGROK_AUTHTOKEN` and `NGROK_DOMAIN` and enable access for the notebook. Use this only where hosting is permitted by the platform. Other hosted environments should inject these environment variables through their supported secret mechanism; they are not automatically read from arbitrary providers.
+The notebook reads these values with Kaggle's `UserSecretsClient`. Secret values belong in the Secrets interface. Keep them out of source cells and published outputs. See [Kaggle's secret setup instructions](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md).
 
-Environment variables take precedence over Kaggle secrets. A `.env` file is not loaded automatically.
+### Optional: supply a separate client API key
 
-### Optional: use your own client API key
+The default setup derives a stable client API key from your ngrok token and domain and prints it after startup. Copy that generated key into VS Code's secure credential prompt.
 
-By default, the notebook derives a stable client bearer key from your ngrok token and domain. It prints that key after startup. Use this generated key in your client; never give your client the ngrok agent authtoken.
+If you want a separate client key that stays the same when the ngrok token changes:
 
-To use an independent key that stays the same when the ngrok token changes:
-
-1. Generate a URL-safe key on a trusted machine:
-
-   ```bash
-   python -c 'import secrets; print(secrets.token_urlsafe(32))'
-   ```
-
-2. Save the value as the `OLLAMA_PROXY_TOKEN` environment variable or enabled notebook secret. For a Linux terminal, use `read -r -s -p 'Client API key: ' OLLAMA_PROXY_TOKEN`, then `export OLLAMA_PROXY_TOKEN` before starting Jupyter.
-3. Change `USE_SAVED_KEY = False` to `USE_SAVED_KEY = True` in the notebook. The key must contain 32?128 letters, digits, underscores, or hyphens and must differ from the ngrok token.
+1. Generate a random URL-safe password using a trusted password manager: 32 to 128 letters, digits, underscores, or hyphens.
+2. Add it as a third Kaggle secret named `OLLAMA_PROXY_TOKEN` and enable access for this notebook. It must differ from your ngrok authtoken.
+3. Change `USE_SAVED_KEY = False` to `USE_SAVED_KEY = True` in the code cell.
 
 ## 4. Start the endpoint and find your ngrok link
 
@@ -205,9 +190,9 @@ with urllib.request.urlopen(request, timeout=180) as response:
 
 ## 7. Restart, stop, and troubleshoot
 
-- **Restart:** supply the same environment variables/secrets and run the cell again. It stops its previous instance first. Keep only one runtime using this endpoint. With the default key derivation, changing the token or domain changes the client key; update the saved client credential.
+- **Restart:** enable the same Kaggle secrets and run the cell again. It stops its previous instance first. Keep only one runtime using this endpoint. With the default key derivation, changing the token or domain changes the client key; update the saved client credential.
 - **Stop:** run `_coding_server.stop()` in a temporary cell, or shut down the kernel/runtime.
-- **Missing secret:** check exact variable names and notebook secret access. Restart Jupyter if you changed its parent shell environment.
+- **Missing secret:** check the exact secret labels and confirm each secret is enabled for this notebook.
 - **Linux runtime error:** use Linux x86-64 and a current Python 3.12+ environment.
 - **ngrok error / hostname mismatch:** check your dashboard hostname, account token, plan limits, network restrictions, and any older session claiming the domain. Consult [ngrok error codes](https://ngrok.com/docs/errors) using the printed `ERR_NGROK_...` code.
 - **401:** use the notebook's client API key, not the ngrok token. Replace a stale client key after credential changes.
