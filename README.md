@@ -1,6 +1,49 @@
-# kagglecoder-bridge
+# KaggleCoder Bridge
 
-Run `Qwen-Fixed-Endpoint.ipynb` on a Linux GPU machine to serve an Ollama model through an authenticated, OpenAI-compatible HTTPS endpoint. Connect VS Code Copilot Chat or another compatible client to that endpoint.
+Connect a GPU-hosted coding model to GitHub Copilot Chat in Visual Studio Code using Ollama and an OpenAI-compatible API.
+
+KaggleCoder Bridge starts **Qwen 2.5 Coder 14B Abliterated**, exposes its chat endpoint through an authenticated proxy, and uses your ngrok domain for a consistent URL across sessions. Run `Qwen-Fixed-Endpoint.ipynb` on a permitted Linux GPU host.
+
+## Features
+
+- Start and manage the model server from a single notebook.
+- Connect VS Code or another OpenAI-compatible client.
+- Reuse your ngrok domain and a stable client API key across sessions.
+- Request model distribution across multiple GPUs when available.
+- Test tool-call formatting for VS Code Agent mode.
+
+Agent mode and tool calling are experimental. A successful connection does not guarantee reliable file reading or tool use. GPU spreading can help distribute memory but does not guarantee faster responses.
+
+## Technology stack
+
+| Technology | Purpose |
+| --- | --- |
+| Jupyter Notebook | Starts and manages the model server |
+| Qwen 2.5 Coder 14B Abliterated | Coding model |
+| Ollama | Model loading and inference |
+| OpenAI-compatible API | Chat completion interface |
+| ngrok | Public HTTPS endpoint with a consistent domain |
+| Visual Studio Code / GitHub Copilot Chat | Chat and Agent interface |
+
+## How it works
+
+```text
+VS Code / GitHub Copilot Chat
+              |
+              v
+       Your ngrok domain
+              |
+              v
+     Authenticated API proxy
+              |
+              v
+            Ollama
+              |
+              v
+  Qwen 2.5 Coder 14B Abliterated
+```
+
+When the notebook session stops, the model and endpoint go offline. The domain remains associated with your ngrok account, but reaches the model only while the server is running.
 
 ## 1. Prepare the runtime
 
@@ -116,6 +159,25 @@ Follow the current [VS Code model provider guide](https://code.visualstudio.com/
 
 For an optional tool-call formatting check, run `_coding_server.test_agent()` in another notebook cell. It requests a simulated tool call without executing a tool. If it fails, set `toolCalling` to `false` and use ordinary text chat. Keep normal client tool approvals enabled.
 
+## Agent mode
+
+The selected model supports tool calling, but behavior depends on the model, VS Code version, and account policies.
+
+1. Open your project folder in VS Code.
+2. Select **Agent** mode and **Qwen Coder 14B**.
+3. Enable the workspace tools needed for the task.
+4. Try a read-only request, replacing the filename with a file in your project:
+
+   ```text
+   Read main.py using the file-reading tool.
+   Report its imports and function names.
+   Do not modify any files.
+   ```
+
+Check the chat activity to confirm the tool actually ran. Keep tool approvals enabled and review proposed commands and edits. If the model invents project details, verify the open project folder and whether file-reading or search tools ran.
+
+The notebook's `_coding_server.test_agent()` checks a simulated tool-call response format; it does not execute the simulated tool or prove end-to-end Agent reliability.
+
 ## 6. Verify from another client
 
 With the endpoint running, this example prompts for the client key without placing it in source or command history:
@@ -158,6 +220,14 @@ with urllib.request.urlopen(request, timeout=180) as response:
 The previously embedded ngrok token was removed, account-specific domain settings were removed, and saved notebook outputs were cleared. **Revoke or rotate the old token in the ngrok dashboard before reusing this project.** File edits do not remove credentials from older copies, saved notebook versions, or Git history. The default client-key derivation was also updated to remove the old reservation ID; copy the newly printed client key when migrating.
 
 The final notebook output contains a private client API key. Clear all outputs before saving or sharing the notebook. Do not commit credentials, environment files, or logs. Requests and chat contents travel through ngrok to your runtime; use data you are allowed to send there. The proxy authenticates model routes and keeps Ollama on loopback, while its basic health route is public.
+
+## Current status
+
+This project is experimental. Chat connectivity, Agent behavior, model quality, performance, and availability depend on the runtime, model, tunnel, and VS Code configuration.
+
+## Contributions
+
+Issues, suggestions, and pull requests are welcome. Include the runtime, Python version, model ID, steps to reproduce, and sanitized error details when reporting a problem. Remove credentials, notebook outputs, and private project data from reports and contributions.
 
 ## License
 
