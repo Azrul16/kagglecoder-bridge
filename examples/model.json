@@ -1,0 +1,10 @@
+{
+  "id": "huihui_ai/qwen2.5-coder-abliterate:14b-instruct",
+  "name": "Qwen Coder 14B",
+  "url": "https://YOUR_NGROK_DOMAIN/v1/chat/completions",
+  "apiType": "chat-completions",
+  "toolCalling": true,
+  "vision": false,
+  "maxInputTokens": 24576,
+  "maxOutputTokens": 4096
+}

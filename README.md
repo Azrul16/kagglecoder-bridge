@@ -68,6 +68,22 @@ On your computer, you need VS Code with GitHub Copilot Chat available and an ngr
 
 The [ngrok free plan](https://ngrok.com/docs/pricing-limits/free-plan-limits) includes an assigned development domain that persists across agent restarts. Domain suffixes and plan limits can vary; use the dashboard value. The token and domain must belong to the same account. This notebook supplies the token to the agent directly, so you do not need to run `ngrok config add-authtoken` or start a separate tunnel. See the [official ngrok setup guide](https://ngrok.com/docs/start).
 
+### Credential placeholders (Kaggle Secrets)
+
+The repository contains placeholders only. [.env.example](.env.example) lists the required settings; it contains no working credentials and is not loaded automatically.
+
+| Placeholder | Kaggle Secret label | Replace with |
+| --- | --- | --- |
+| `YOUR_NGROK_DOMAIN` | `NGROK_DOMAIN` | Your assigned hostname from the [ngrok Domains dashboard](https://dashboard.ngrok.com/domains), without `https://`, port, or path |
+| `YOUR_NGROK_AGENT_AUTHTOKEN` | `NGROK_AUTHTOKEN` | Your private agent token from [Your Authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) |
+| `YOUR_SEPARATE_32_TO_128_CHARACTER_PROXY_KEY` | `OLLAMA_PROXY_TOKEN` | A separately generated random URL-safe key, 32 to 128 characters, using letters, digits, underscores, or hyphens |
+
+In the Kaggle notebook editor, open **Add-ons > Secrets** (or the Secrets panel), add all three labels with your real values, and enable access for this notebook. Keep real values in Secrets; leave the repository template unchanged. The proxy key is required and must differ from the ngrok agent token. Enter only the proxy key in VS Code's secure API-key prompt.
+
+The placeholder endpoint in [examples/model.json](examples/model.json) is `https://YOUR_NGROK_DOMAIN/v1/chat/completions`. Replace the hostname in your private client configuration. Keep its API key in the secure credential prompt, not in the JSON.
+
+Clear notebook outputs before sharing: a runtime can print connection information or credentials. Revoke or rotate any key previously exposed in older files, logs, screenshots, notebook versions, or Git history.
+
 ## 3. Add credentials using Kaggle Secrets
 
 1. Open **Add-ons > Secrets**, or the **Secrets** section in the editor's add-ons panel.
